@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow - Sistema de Tarefas</title>
+  <style>
+    /* 
+      ESTILOS BÁSICOS DA TELA (camada de apresentação)
+      Aqui cuidamos apenas da aparência: cores, espaçamento, etc.
+    */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background-color: #f5f5f5;
+    }
+
+    h1, h2 {
+      color: #333;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .form-section, .filters-section, .report-section {
+      margin-bottom: 20px;
+      padding: 15px;
+      border-radius: 6px;
+      background-color: #fafafa;
+      border: 1px solid #e0e0e0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+
+    input, select, textarea, button {
+      margin-bottom: 10px;
+      padding: 6px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    button {
+      cursor: pointer;
+      background-color: #1976d2;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-weight: 600;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+
+    button:hover {
+      background-color: #125a9c;
+      transform: translateY(-1px);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    th {
+      background-color: #1976d2;
+      color: white;
+    }
+
+    .status-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: white;
+    }
+
+    .status-A_FAZER {
+      background-color: #757575;
+    }
+
+    .status-EM_ANDAMENTO {
+      background-color: #ffa000;
+    }
+
+    .status-CONCLUIDO {
+      background-color: #388e3c;
+    }
+
+    .inline {
+      display: inline-block;
+      width: auto;
+      margin-right: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #777;
+      font-style: italic;
+      padding: 12px 0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 8px;
+      overflow-x: auto;
+    }
+
+    .tab-button {
+      background-color: #e3f2fd;
+      color: #0d47a1;
+      border-radius: 16px;
+      padding: 6px 14px;
+      border: none;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .tab-button.active {
+      background-color: #1976d2;
+      color: #ffffff;
+    }
+
+    .tab-section {
+      display: none;
+    }
+
+    .tab-section.active {
+      display: block;
+    }
+
+    @media (max-width: 768px) {
+      .inline {
+        display: block;
+        margin-bottom: 8px;
+      }
+
+      table, thead, tbody, th, td, tr {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>TaskFlow - Sistema de Gestão de Tarefas</h1>
+
+    <div class="tabs">
+      <button class="tab-button active" data-target="aba-usuarios">Cadastro de Usuários</button>
+      <button class="tab-button" data-target="aba-tarefas">Cadastro de Tarefas</button>
+      <button class="tab-button" data-target="aba-filtros">Filtros</button>
+      <button class="tab-button" data-target="aba-relatorio">Relatório</button>
+      <button class="tab-button" data-target="aba-lista">Lista de Tarefas</button>
+    </div>
+
+    <section id="aba-usuarios" class="tab-section active">
+    <!-- 
+      SEÇÃO 1: CADASTRO DE USUÁRIOS
+      Aqui o usuário preenche nome, e-mail e função.
+      Essa é a "camada de apresentação": pega dados da tela e envia para a regra de negócio.
+    -->
+    <div class="form-section">
+      <h2>Cadastro de Usuários</h2>
+      <form id="formUsuario">
+        <label for="nomeUsuario">Nome</label>
+        <input type="text" id="nomeUsuario" required />
+
+        <label for="emailUsuario">Email</label>
+        <input type="email" id="emailUsuario" required />
+
+        <label for="funcaoUsuario">Função</label>
+        <input type="text" id="funcaoUsuario" required />
+
+        <button type="submit">Cadastrar Usuário</button>
+      </form>
+
+      <h3>Usuários Cadastrados</h3>
+      <ul id="listaUsuarios"></ul>
+    </div>
+    </section>
+
+    <section id="aba-tarefas" class="tab-section">
+    <!-- 
+      SEÇÃO 2: CADASTRO DE TAREFAS
+      Aqui criamos tarefas e associamos a um usuário responsável.
+    -->
+    <div class="form-section">
+      <h2>Cadastro de Tarefas</h2>
+      <form id="formTarefa">
+        <label for="tituloTarefa">Título</label>
+        <input type="text" id="tituloTarefa" required />
+
+        <label for="descricaoTarefa">Descrição</label>
+        <textarea id="descricaoTarefa" required></textarea>
+
+        <label for="prioridadeTarefa">Prioridade</label>
+        <select id="prioridadeTarefa" required>
+          <option value="BAIXA">Baixa</option>
+          <option value="MEDIA">Média</option>
+          <option value="ALTA">Alta</option>
+        </select>
+
+        <label for="prazoTarefa">Prazo</label>
+        <input type="date" id="prazoTarefa" required />
+
+        <label for="responsavelTarefa">Responsável</label>
+        <!-- Este select será preenchido dinamicamente com os usuários cadastrados -->
+        <select id="responsavelTarefa" required>
+          <option value="">Selecione um usuário</option>
+        </select>
+
+        <label for="statusTarefa">Status</label>
+        <select id="statusTarefa" required>
+          <option value="A_FAZER">A Fazer</option>
+          <option value="EM_ANDAMENTO">Em Andamento</option>
+          <option value="CONCLUIDO">Concluído</option>
+        </select>
+
+        <button type="submit">Cadastrar Tarefa</button>
+      </form>
+    </div>
+    </section>
+
+    <section id="aba-filtros" class="tab-section">
+    <!-- 
+      SEÇÃO 3: FILTROS E RELATÓRIO
+      Usada para listar por responsável, status e prioridade,
+      além de mostrar o relatório simples (totais de tarefas).
+    -->
+    <div class="filters-section">
+      <h2>Filtros</h2>
+      <div>
+        <label for="filtroUsuario" class="inline">Por Responsável</label>
+        <select id="filtroUsuario" class="inline">
+          <option value="">Todos</option>
+        </select>
+
+        <label for="filtroStatus" class="inline">Por Status</label>
+        <select id="filtroStatus" class="inline">
+          <option value="">Todos</option>
+          <option value="A_FAZER">A Fazer</option>
+          <option value="EM_ANDAMENTO">Em Andamento</option>
+          <option value="CONCLUIDO">Concluído</option>
+        </select>
+
+        <label for="filtroPrioridade" class="inline">Por Prioridade</label>
+        <select id="filtroPrioridade" class="inline">
+          <option value="">Todas</option>
+          <option value="BAIXA">Baixa</option>
+          <option value="MEDIA">Média</option>
+          <option value="ALTA">Alta</option>
+        </select>
+
+        <button id="btnAplicarFiltros" class="inline">Aplicar Filtros</button>
+      </div>
+    </div>
+    </section>
+
+    <section id="aba-relatorio" class="tab-section">
+    <!-- 
+      SEÇÃO 4: RELATÓRIO SIMPLES
+      Mostra totais de tarefas, concluídas, em andamento e a fazer.
+    -->
+    <div class="report-section">
+      <h2>Relatório</h2>
+      <p id="resumoRelatorio"></p>
+    </div>
+    </section>
+
+    <section id="aba-lista" class="tab-section">
+    <!-- 
+      SEÇÃO 5: LISTAGEM DE TAREFAS
+      Aqui exibimos as tarefas em formato de tabela.
+    -->
+    <h2>Lista de Tarefas</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Título</th>
+          <th>Responsável</th>
+          <th>Prioridade</th>
+          <th>Prazo</th>
+          <th>Tempo restante</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaTarefas">
+        <!-- Linhas de tarefas serão inseridas via JavaScript -->
+      </tbody>
+    </table>
+    </section>
+  </div>
+
+  <script>
+    /*
+      ============================
+      CAMADA DE REGRA DE NEGÓCIO
+      ============================
+
+      Aqui definimos as CLASSES e as FUNÇÕES que cuidam da lógica,
+      separadas da interface (HTML).
+    */
+
+    // Classe que representa um usuário do sistema
+    class Usuario {
+      constructor(id, nome, email, funcao) {
+        this.id = id;         // identificador único do usuário
+        this.nome = nome;     // nome completo do usuário
+        this.email = email;   // e-mail do usuário
+        this.funcao = funcao; // função (ex.: Desenvolvedor, Analista, etc.)
+      }
+    }
+
+    // Classe que representa uma tarefa
+    class Tarefa {
+      constructor(id, titulo, descricao, prioridade, prazo, status, responsavel) {
+        this.id = id;                 // identificador único da tarefa
+        this.titulo = titulo;         // título da tarefa
+        this.descricao = descricao;   // descrição detalhada
+        this.prioridade = prioridade; // prioridade: BAIXA, MEDIA ou ALTA
+        this.prazo = prazo;           // data limite para conclusão
+        this.status = status;         // status: A_FAZER, EM_ANDAMENTO ou CONCLUIDO
+        this.responsavel = responsavel; // objeto Usuario responsável
+      }
+    }
+
+    /*
+      Serviço responsável por gerenciar tarefas e usuários.
+      Este serviço funciona como uma "camada de regra de negócio":
+      - Cadastrar usuários
+      - Cadastrar tarefas
+      - Alterar status
+      - Fazer filtros
+      - Calcular relatório
+    */
+    const STATUS = Object.freeze({
+      A_FAZER: "A_FAZER",
+      EM_ANDAMENTO: "EM_ANDAMENTO",
+      CONCLUIDO: "CONCLUIDO",
+    });
+
+    const PRIORIDADE = Object.freeze({
+      BAIXA: "BAIXA",
+      MEDIA: "MEDIA",
+      ALTA: "ALTA",
+    });
+
+    class TaskFlowService {
+      constructor() {
+        // listas em memória (simulando um "banco de dados" simples)
+        this.usuarios = [];
+        this.tarefas = [];
+        this.proximoIdUsuario = 1;
+        this.proximoIdTarefa = 1;
+        this.carregarDoStorage();
+      }
+
+      salvarNoStorage() {
+        const dados = {
+          usuarios: this.usuarios,
+          tarefas: this.tarefas,
+          proximoIdUsuario: this.proximoIdUsuario,
+          proximoIdTarefa: this.proximoIdTarefa,
+        };
+        localStorage.setItem("taskflow_dados", JSON.stringify(dados));
+      }
+
+      carregarDoStorage() {
+        const bruto = localStorage.getItem("taskflow_dados");
+        if (!bruto) return;
+        try {
+          const dados = JSON.parse(bruto);
+          this.usuarios = Array.isArray(dados.usuarios) ? dados.usuarios : [];
+          this.tarefas = Array.isArray(dados.tarefas) ? dados.tarefas : [];
+          this.proximoIdUsuario = dados.proximoIdUsuario || 1;
+          this.proximoIdTarefa = dados.proximoIdTarefa || 1;
+        } catch {
+          // se der erro, começamos vazio
+          this.usuarios = [];
+          this.tarefas = [];
+          this.proximoIdUsuario = 1;
+          this.proximoIdTarefa = 1;
+        }
+      }
+
+      // Cadastra um novo usuário e devolve o objeto criado
+      cadastrarUsuario(nome, email, funcao) {
+        const usuario = new Usuario(this.proximoIdUsuario++, nome, email, funcao);
+        this.usuarios.push(usuario);
+        this.salvarNoStorage();
+        return usuario;
+      }
+
+      // Retorna a lista de usuários cadastrados
+      listarUsuarios() {
+        return this.usuarios;
+      }
+
+      // Busca um usuário pelo id
+      buscarUsuarioPorId(id) {
+        return this.usuarios.find(u => u.id === id);
+      }
+
+      // Cadastra uma nova tarefa associada a um usuário responsável
+      cadastrarTarefa(titulo, descricao, prioridade, prazo, status, idResponsavel) {
+        const responsavel = this.buscarUsuarioPorId(idResponsavel);
+        if (!responsavel) {
+          throw new Error("Responsável não encontrado");
+        }
+        const tarefa = new Tarefa(
+          this.proximoIdTarefa++,
+          titulo,
+          descricao,
+          prioridade,
+          prazo,
+          status,
+          responsavel
+        );
+        this.tarefas.push(tarefa);
+        this.salvarNoStorage();
+        return tarefa;
+      }
+
+      // Retorna a lista de tarefas (sem filtro)
+      listarTarefas() {
+        return this.tarefas;
+      }
+
+      // Atualiza o status de uma tarefa específica
+      atualizarStatusTarefa(idTarefa, novoStatus) {
+        const tarefa = this.tarefas.find(t => t.id === idTarefa);
+        if (tarefa) {
+          tarefa.status = novoStatus;
+          this.salvarNoStorage();
+        }
+      }
+
+      /*
+        Aplica filtros sobre a lista de tarefas.
+        Se algum filtro vier vazio, ele é ignorado.
+      */
+      filtrarTarefas(idResponsavel, status, prioridade) {
+        return this.tarefas.filter(tarefa => {
+          const filtroResponsavelOk =
+            !idResponsavel || tarefa.responsavel.id === idResponsavel;
+          const filtroStatusOk =
+            !status || tarefa.status === status;
+          const filtroPrioridadeOk =
+            !prioridade || tarefa.prioridade === prioridade;
+
+          return filtroResponsavelOk && filtroStatusOk && filtroPrioridadeOk;
+        });
+      }
+
+      /*
+        Função para calcular a quantidade de tarefas concluídas.
+        Atende diretamente um dos requisitos do trabalho.
+      */
+      contarTarefasConcluidas(listaDeTarefas) {
+        return listaDeTarefas.filter(t => t.status === STATUS.CONCLUIDO).length;
+      }
+
+      /*
+        Gera um relatório simples com totais de tarefas:
+        - total
+        - concluídas
+        - em andamento
+        - a fazer
+      */
+      gerarRelatorio() {
+        const total = this.tarefas.length;
+        const concluidas = this.tarefas.filter(t => t.status === STATUS.CONCLUIDO).length;
+        const emAndamento = this.tarefas.filter(t => t.status === STATUS.EM_ANDAMENTO).length;
+        const aFazer = this.tarefas.filter(t => t.status === STATUS.A_FAZER).length;
+
+        return { total, concluidas, emAndamento, aFazer };
+      }
+    }
+
+    /*
+      ============================
+      INTEGRAÇÃO COM A TELA (UI)
+      ============================
+
+      A partir daqui, ligamos a "regra de negócio" com o HTML:
+      - Capturamos eventos dos formulários
+      - Chamamos os métodos do TaskFlowService
+      - Atualizamos a tela (listas, tabela, relatório, etc.)
+    */
+
+    // Criamos uma instância única do serviço para ser usada na aplicação
+    const service = new TaskFlowService();
+
+    // Referências para elementos da tela
+    const formUsuario = document.getElementById("formUsuario");
+    const listaUsuarios = document.getElementById("listaUsuarios");
+    const selectResponsavelTarefa = document.getElementById("responsavelTarefa");
+    const filtroUsuario = document.getElementById("filtroUsuario");
+
+    const formTarefa = document.getElementById("formTarefa");
+    const tabelaTarefas = document.getElementById("tabelaTarefas");
+    const filtroStatus = document.getElementById("filtroStatus");
+    const filtroPrioridade = document.getElementById("filtroPrioridade");
+    const btnAplicarFiltros = document.getElementById("btnAplicarFiltros");
+
+    const resumoRelatorio = document.getElementById("resumoRelatorio");
+
+    const tabButtons = document.querySelectorAll(".tab-button");
+    const tabSections = document.querySelectorAll(".tab-section");
+
+    function formatarDataISOParaBR(dataISO) {
+      if (!dataISO) return "";
+      try {
+        const [ano, mes, dia] = dataISO.split("-");
+        return `${dia}/${mes}/${ano}`;
+      } catch {
+        return dataISO;
+      }
+    }
+
+    function calcularTempoRestante(prazoISO) {
+      if (!prazoISO) return "";
+      const agora = new Date();
+      const [ano, mes, dia] = prazoISO.split("-");
+      const prazo = new Date(Number(ano), Number(mes) - 1, Number(dia), 23, 59, 59);
+      const diffMs = prazo.getTime() - agora.getTime();
+
+      if (diffMs <= 0) {
+        return "Prazo vencido";
+      }
+
+      const totalSegundos = Math.floor(diffMs / 1000);
+      const dias = Math.floor(totalSegundos / (60 * 60 * 24));
+      const horas = Math.floor((totalSegundos % (60 * 60 * 24)) / (60 * 60));
+      const minutos = Math.floor((totalSegundos % (60 * 60)) / 60);
+      const segundos = totalSegundos % 60;
+
+      return `${dias}d ${horas}h ${minutos}min ${segundos}s`;
+    }
+
+    // Atualiza a lista de usuários na tela e nos selects de escolha de responsável/filtro
+    function atualizarListaUsuariosUI() {
+      const usuarios = service.listarUsuarios();
+
+      // Lista exibida em texto
+      listaUsuarios.innerHTML = "";
+      usuarios.forEach(u => {
+        const li = document.createElement("li");
+        li.textContent = `${u.nome} (${u.funcao}) - ${u.email}`;
+        listaUsuarios.appendChild(li);
+      });
+
+      // Select de responsável da tarefa
+      selectResponsavelTarefa.innerHTML = '<option value="">Selecione um usuário</option>';
+      // Select de filtro por usuário
+      filtroUsuario.innerHTML = '<option value="">Todos</option>';
+
+      usuarios.forEach(u => {
+        const opt1 = document.createElement("option");
+        opt1.value = u.id;
+        opt1.textContent = u.nome;
+        selectResponsavelTarefa.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = u.id;
+        opt2.textContent = u.nome;
+        filtroUsuario.appendChild(opt2);
+      });
+    }
+
+    // Atualiza a tabela de tarefas na tela, aplicando filtros se necessário
+    function atualizarTabelaTarefasUI() {
+      // Lê valores dos filtros
+      const idResponsavelFiltro = filtroUsuario.value ? parseInt(filtroUsuario.value, 10) : null;
+      const statusFiltro = filtroStatus.value || null;
+      const prioridadeFiltro = filtroPrioridade.value || null;
+
+      // Pede ao serviço a lista filtrada
+      const tarefasFiltradas = service.filtrarTarefas(
+        idResponsavelFiltro,
+        statusFiltro,
+        prioridadeFiltro
+      );
+
+      tabelaTarefas.innerHTML = "";
+
+      if (tarefasFiltradas.length === 0) {
+        const trVazia = document.createElement("tr");
+        const tdVazia = document.createElement("td");
+        tdVazia.colSpan = 6;
+        tdVazia.className = "empty-state";
+        tdVazia.textContent = "Nenhuma tarefa encontrada para os filtros selecionados.";
+        trVazia.appendChild(tdVazia);
+        tabelaTarefas.appendChild(trVazia);
+        return;
+      }
+
+      tarefasFiltradas.forEach(t => {
+        const tr = document.createElement("tr");
+
+        const tdTitulo = document.createElement("td");
+        tdTitulo.textContent = t.titulo;
+
+        const tdResponsavel = document.createElement("td");
+        tdResponsavel.textContent = t.responsavel.nome;
+
+        const tdPrioridade = document.createElement("td");
+        tdPrioridade.textContent =
+          t.prioridade === PRIORIDADE.BAIXA
+            ? "Baixa"
+            : t.prioridade === PRIORIDADE.MEDIA
+            ? "Média"
+            : "Alta";
+
+        const tdPrazo = document.createElement("td");
+        tdPrazo.textContent = formatarDataISOParaBR(t.prazo);
+
+        const tdTempoRestante = document.createElement("td");
+        tdTempoRestante.textContent = calcularTempoRestante(t.prazo);
+
+        const tdStatus = document.createElement("td");
+        const spanStatus = document.createElement("span");
+        spanStatus.textContent =
+          t.status === STATUS.A_FAZER
+            ? "A Fazer"
+            : t.status === STATUS.EM_ANDAMENTO
+            ? "Em Andamento"
+            : "Concluído";
+        spanStatus.className = `status-badge status-${t.status}`;
+        tdStatus.appendChild(spanStatus);
+
+        const tdAcoes = document.createElement("td");
+        // Select simples para mudar o status da tarefa (exemplo de ação)
+        const selectNovoStatus = document.createElement("select");
+        [STATUS.A_FAZER, STATUS.EM_ANDAMENTO, STATUS.CONCLUIDO].forEach(valor => {
+          const opt = document.createElement("option");
+          opt.value = valor;
+          opt.textContent =
+            valor === "A_FAZER"
+              ? "A Fazer"
+              : valor === "EM_ANDAMENTO"
+              ? "Em Andamento"
+              : "Concluído";
+          if (t.status === valor) opt.selected = true;
+          selectNovoStatus.appendChild(opt);
+        });
+        selectNovoStatus.addEventListener("change", () => {
+          service.atualizarStatusTarefa(t.id, selectNovoStatus.value);
+          atualizarTabelaTarefasUI();
+          atualizarRelatorioUI();
+        });
+
+        tdAcoes.appendChild(selectNovoStatus);
+
+        tr.appendChild(tdTitulo);
+        tr.appendChild(tdResponsavel);
+        tr.appendChild(tdPrioridade);
+        tr.appendChild(tdPrazo);
+        tr.appendChild(tdTempoRestante);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdAcoes);
+
+        tabelaTarefas.appendChild(tr);
+      });
+    }
+
+    // Atualiza o texto do relatório na tela
+    function atualizarRelatorioUI() {
+      const relatorio = service.gerarRelatorio();
+      resumoRelatorio.textContent =
+        `Total de tarefas: ${relatorio.total} | ` +
+        `Concluídas: ${relatorio.concluidas} | ` +
+        `Em andamento: ${relatorio.emAndamento} | ` +
+        `A fazer: ${relatorio.aFazer}`;
+    }
+
+    /*
+      EVENTO: envio do formulário de cadastro de usuário.
+      Quando o usuário clicar em "Cadastrar Usuário", esta função é executada.
+    */
+    formUsuario.addEventListener("submit", (event) => {
+      event.preventDefault(); // evita recarregar a página
+
+      const nome = document.getElementById("nomeUsuario").value;
+      const email = document.getElementById("emailUsuario").value;
+      const funcao = document.getElementById("funcaoUsuario").value;
+
+      // Chama a regra de negócio para cadastrar o usuário
+      service.cadastrarUsuario(nome, email, funcao);
+
+      // Atualiza a interface
+      atualizarListaUsuariosUI();
+
+      // Limpa o formulário
+      formUsuario.reset();
+    });
+
+    /*
+      EVENTO: envio do formulário de cadastro de tarefa.
+      Aqui criamos uma nova tarefa associada a um usuário.
+    */
+    formTarefa.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const titulo = document.getElementById("tituloTarefa").value;
+      const descricao = document.getElementById("descricaoTarefa").value;
+      const prioridade = document.getElementById("prioridadeTarefa").value;
+      const prazo = document.getElementById("prazoTarefa").value;
+      const status = document.getElementById("statusTarefa").value;
+      const idResponsavel = parseInt(document.getElementById("responsavelTarefa").value, 10);
+
+      // Chama a regra de negócio para cadastrar a tarefa
+      try {
+        service.cadastrarTarefa(titulo, descricao, prioridade, prazo, status, idResponsavel);
+      } catch (e) {
+        alert(e.message);
+        return;
+      }
+
+      // Atualiza a interface
+      atualizarTabelaTarefasUI();
+      atualizarRelatorioUI();
+
+      // Limpa o formulário
+      formTarefa.reset();
+    });
+
+    // Botão "Aplicar Filtros" apenas recarrega a tabela levando em conta os filtros atuais
+    btnAplicarFiltros.addEventListener("click", () => {
+      atualizarTabelaTarefasUI();
+      atualizarRelatorioUI();
+    });
+
+    // Inicializa a tela com os dados que já estiverem salvos no navegador
+    atualizarListaUsuariosUI();
+    atualizarTabelaTarefasUI();
+    atualizarRelatorioUI();
+
+    setInterval(() => {
+      atualizarTabelaTarefasUI();
+      atualizarRelatorioUI();
+    }, 1000);
+
+    tabButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        const alvo = button.getAttribute("data-target");
+
+        tabButtons.forEach(b => b.classList.remove("active"));
+        button.classList.add("active");
+
+        tabSections.forEach(secao => {
+          if (secao.id === alvo) {
+            secao.classList.add("active");
+          } else {
+            secao.classList.remove("active");
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
